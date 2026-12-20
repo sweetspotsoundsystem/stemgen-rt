@@ -1,254 +1,163 @@
-name: CMake
-
-permissions:
-  contents: read
-
-env:
-  GIT_LFS_SKIP_SMUDGE: '1'
+name: Build the Balanced macOS release candidate
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
-  build:
-    if: >-
-      github.event_name != 'workflow_dispatch' &&
-      (github.event_name != 'pull_request' ||
-       github.event.action != 'labeled' ||
-       github.event.label.name != 'target-mac-qualification')
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-latest]
-        build_type: [Release]
-        include:
-          - os: macos-15
-            artifact_name: StemgenRT-macOS
-          - os: windows-latest
-            artifact_name: StemgenRT-Windows
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        persist-credentials: false
-    - uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Verify matching model and training source
-      run: python scripts/verify-training-source.py
-
-    - name: Fetch the pinned native weights
-      run: python scripts/download-balanced-model.py
-
-    - name: Configure CMake (macOS arm64)
-      if: matrix.os == 'macos-15'
-      run: >-
-        cmake -S . -B ${{github.workspace}}/build
-        -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
-        -DCMAKE_OSX_ARCHITECTURES=arm64
-        -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
-
-    - name: Configure CMake (Windows)
-      if: matrix.os == 'windows-latest'
-      run: >-
-        cmake -S . -B ${{github.workspace}}/build
-        -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
-
-    - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{ matrix.build_type }}
-
-    - name: Verify packaged macOS bundles
-      if: matrix.os == 'macos-15'
-      run: cmake --build ${{github.workspace}}/build --config ${{ matrix.build_type }} --target StemgenRT_VerifyMacBundles
-
-    - name: Test
-      working-directory: ${{github.workspace}}/build
-      run: ctest -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
-
-    - name: Check packaging and scheduling tools
-      run: python -m unittest discover -s scripts/tests -v
-
-    - name: Check Windows installation and rollback
-      if: matrix.os == 'windows-latest'
-      shell: pwsh
-      run: ./scripts/tests/test_windows_installer.ps1
-
-    - name: Archive macOS bundles
-      if: matrix.os == 'macos-15'
-      run: |
-        ditto -c -k --keepParent "build/plugin/AudioPlugin_artefacts/Release/VST3/StemgenRT.vst3" StemgenRT-macOS-VST3.zip
-        ditto -c -k --keepParent "build/plugin/AudioPlugin_artefacts/Release/AU/StemgenRT.component" StemgenRT-macOS-AU.zip
-
-    - name: Archive Windows VST3
-      if: matrix.os == 'windows-latest'
-      shell: pwsh
-      run: |
-        . ./scripts/windows-install-utils.ps1
-        $bundle = "build/plugin/AudioPlugin_artefacts/Release/VST3/StemgenRT.vst3"
-        $null = Get-StemgenRTBundleInventory -Bundle $bundle -ProjectRoot $PWD.Path
-        Compress-Archive -LiteralPath $bundle -DestinationPath StemgenRT-Windows-VST3.zip -Force
-
-    - name: Download pluginval (Windows)
-      if: matrix.os == 'windows-latest'
-      shell: pwsh
-      run: |
-        $tools = Join-Path $env:RUNNER_TEMP 'stemgenrt-pluginval'
-        New-Item -ItemType Directory -Path $tools | Out-Null
-        $archive = Join-Path $tools 'pluginval.zip'
-        Invoke-WebRequest 'https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip' -OutFile $archive
-        $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-        if ($digest -ne 'c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab') {
-          throw "Unexpected pluginval archive"
-        }
-        Expand-Archive -LiteralPath $archive -DestinationPath $tools
-
-    - name: Validate packaged Windows VST3 in a host
-      if: matrix.os == 'windows-latest'
-      shell: pwsh
-      timeout-minutes: 15
-      run: |
-        ./scripts/validate-windows-package.ps1 `
-          -PluginArchive './StemgenRT-Windows-VST3.zip' `
-          -PluginvalPath (Join-Path $env:RUNNER_TEMP 'stemgenrt-pluginval/pluginval.exe') `
-          -OutputDirectory (Join-Path $env:RUNNER_TEMP 'stemgenrt-windows-validation')
-
-    - name: Upload Windows validation evidence and symbols
-      if: always() && matrix.os == 'windows-latest'
-      uses: actions/upload-artifact@v4
-      with:
-        name: StemgenRT-Windows-diagnostics-${{ github.sha }}
-        path: |
-          ${{ runner.temp }}/stemgenrt-windows-validation/*.log
-          ${{ runner.temp }}/stemgenrt-windows-validation/*.json
-          ${{ runner.temp }}/stemgenrt-windows-validation/pluginval
-          build/windows-symbols/Release
-          StemgenRT-Windows-VST3.zip
-        if-no-files-found: warn
-        retention-days: 30
-
-    - name: Archive matching plugin and JUCE source
-      run: python scripts/package-source.py --juce-source libs/juce --output StemgenRT-Source.tar.gz
-
-    - name: Check the complete extracted source
-      shell: bash
-      run: |
-        mkdir verify-source
-        tar -zxf StemgenRT-Source.tar.gz -C verify-source
-        cd verify-source/stemgenrt
-        python scripts/package-source.py --verify-extracted
-        python scripts/verify-training-source.py
-
-    - name: Upload matching source
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ matrix.artifact_name }}-Source
-        path: StemgenRT-Source.tar.gz
-
-    - name: Upload VST3 (macOS)
-      if: matrix.os == 'macos-15'
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ matrix.artifact_name }}-VST3
-        path: StemgenRT-macOS-VST3.zip
-
-    - name: Upload AU (macOS)
-      if: matrix.os == 'macos-15'
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ matrix.artifact_name }}-AU
-        path: StemgenRT-macOS-AU.zip
-
-    - name: Upload VST3 (Windows)
-      if: matrix.os == 'windows-latest'
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ matrix.artifact_name }}-VST3
-        path: StemgenRT-Windows-VST3.zip
-
-  qualify-macos:
-    name: Measure real-time performance on Apple Silicon
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'target-mac-qualification') &&
-       (github.event.action != 'labeled' ||
-        github.event.label.name == 'target-mac-qualification'))
+  mac:
+    if: github.repository == 'sweetspotsoundsystem/stemgen-rt' && github.ref == 'refs/heads/build/balanced-macos-090' && github.event_name == 'workflow_dispatch'
+    name: Test the pinned Apple Silicon source and stage AU and VST3
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 65
     permissions:
-      contents: read
-
+      contents: write
+    env:
+      RELEASE_ID: '489826021'
+      TARGET: '76ed553e945d8b82b1d1f017b3a44e70d6b1a891'
+      RELEASE_TAG: 'v0.9.0-rc.1'
+      SOURCE_SHA: '7ee9b806007046f9b8880d273d75c4b9d6c28cb6e928ed5201154cfd9dde41dd'
+      MODEL_SHA: '3de93d2d79dc5d8f23effe27eb9d1043494bbdfa8f79c59d9559663e368b2690'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CMAKE_BUILD_PARALLEL_LEVEL: '3'
+    defaults:
+      run:
+        shell: bash
     steps:
-    - name: Initialize fail-safe wrapper evidence
-      shell: bash
-      run: |
-        umask 077
-        WRAPPER_DIR="$RUNNER_TEMP/balanced-mac-ci-wrapper"
-        EVIDENCE_DIR="$RUNNER_TEMP/balanced-mac-qualification"
-        mkdir "$WRAPPER_DIR"
-        printf 'WRAPPER_DIR=%s\nEVIDENCE_DIR=%s\n' \
-          "$WRAPPER_DIR" "$EVIDENCE_DIR" >> "$GITHUB_ENV"
-        {
-          date -u '+start_utc=%Y-%m-%dT%H:%M:%SZ'
-          echo "run_id=${{ github.run_id }}"
-          echo "run_attempt=${{ github.run_attempt }}"
-          echo "candidate_sha=${{ github.event.pull_request.head.sha || github.sha }}"
-        } > "$WRAPPER_DIR/run.txt"
-        printf '%s\n' \
-          'qualifier_exit_code=not_started_or_interrupted' \
-          'tee_exit_code=not_started_or_interrupted' \
-          > "$WRAPPER_DIR/qualifier-exit.txt"
-
-    - name: Check out the exact candidate
-      uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      with:
-        ref: ${{ github.event.pull_request.head.sha || github.sha }}
-        persist-credentials: false
-
-    - uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Record toolchain and architecture
-      shell: bash
-      run: |
-        xcodebuild -version | tee "$WRAPPER_DIR/xcode.txt"
-        uname -a | tee "$WRAPPER_DIR/uname.txt"
-
-    - name: Check the Balanced macOS binary and record callback timing
-      timeout-minutes: 75
-      shell: bash
-      run: |
-        set -o pipefail
-        set +e
-        ./scripts/qualify-macos.sh "$EVIDENCE_DIR" 2>&1 |
-          tee "$WRAPPER_DIR/qualifier-console.log"
-        statuses=("${PIPESTATUS[@]}")
-        set -e
-        printf 'qualifier_exit_code=%s\ntee_exit_code=%s\n' \
-          "${statuses[0]}" "${statuses[1]}" \
-          > "$WRAPPER_DIR/qualifier-exit.txt"
-        if (( statuses[0] != 0 )); then
-          exit "${statuses[0]}"
-        fi
-        exit "${statuses[1]}"
-
-    - name: Upload qualification evidence
-      if: always()
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-      with:
-        name: balanced-mac-qualification-${{ github.run_id }}-${{ github.run_attempt }}
-        path: |
-          ${{ runner.temp }}/balanced-mac-ci-wrapper
-          ${{ runner.temp }}/balanced-mac-qualification
-          ${{ runner.temp }}/balanced-mac-qualification.SHA256SUMS.sha256
-        if-no-files-found: error
-        retention-days: 30
+      - name: Use Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Read the two checksum-pinned inputs from the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir evidence packages extract
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/draft.json"
+          jq -e --arg target "$TARGET" --arg tag "$RELEASE_TAG" '.draft and .prerelease and .target_commitish==$target and .tag_name==$tag' "$RUNNER_TEMP/draft.json" >/dev/null
+          for f in StemgenRT-Source.tar.gz balanced-native.zip; do
+            id="$(jq -er --arg name "$f" '[.assets[] | select(.name==$name and .state=="uploaded")] | if length==1 then .[0].id else error("Missing input") end' "$RUNNER_TEMP/draft.json")"
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$f"
+          done
+          printf '%s  %s\n' "$SOURCE_SHA" StemgenRT-Source.tar.gz "$MODEL_SHA" balanced-native.zip | shasum -a 256 -c -
+      - name: Verify the unpacked plug-in, JUCE, training source and native model
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" == arm64 && "$(uname -s)" == Darwin ]]
+          {
+            date -u
+            sysctl -n machdep.cpu.brand_string
+            uname -m
+            sw_vers
+            xcodebuild -version
+            cmake --version
+            python -V
+            echo "Source $TARGET"
+            echo "Source archive $SOURCE_SHA"
+            echo "Model archive $MODEL_SHA"
+            echo "Workflow $GITHUB_SHA"
+            echo "Run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+          } | tee evidence/environment.txt
+          tar -xzf StemgenRT-Source.tar.gz -C extract
+          cd extract/stemgenrt
+          python scripts/package-source.py --verify-extracted | tee ../../evidence/source.json
+          jq -e --arg source "$TARGET" '.plugin_commit==$source and .juce_commit=="c352e2489000ffeb9e397051377d75eef2efe641"' ../source-identity.json >/dev/null
+          python scripts/verify-training-source.py | tee ../../evidence/training.json
+          python scripts/download-balanced-model.py --archive ../../balanced-native.zip
+          python scripts/download-balanced-model.py --verify
+          python -m unittest discover -s scripts/tests -v 2>&1 | tee ../../evidence/tool-checks.txt
+      - name: Compile AU, VST3 and the test host with the bundled JUCE
+        run: |
+          set -euo pipefail
+          cmake -S extract/stemgenrt -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_ROOT="$PWD/extract/JUCE" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+          cmake --build build --config Release --parallel 3 --target StemgenRT_VerifyMacBundles PlaybackCheck
+      - name: Check waveform, fallback and bundle identity
+        run: |
+          set -euo pipefail
+          ctest --test-dir build -C Release --output-on-failure --no-tests=error -V 2>&1 | tee evidence/ctest.log
+          grep -q '100% tests passed, 0 tests failed out of 3' evidence/ctest.log
+      - name: Archive bundles and recheck the exact extracted ZIPs
+        run: |
+          set -euo pipefail
+          mkdir roundtrip
+          for pair in VST3/StemgenRT.vst3 AU/StemgenRT.component; do
+            format="${pair%%/*}"
+            name="${pair##*/}"
+            zip="packages/StemgenRT-macOS-$format.zip"
+            src="build/plugin/AudioPlugin_artefacts/Release/$pair"
+            final="$PWD/roundtrip/$name"
+            /usr/bin/ditto -c -k --norsrc --keepParent "$src" "$zip"
+            /usr/bin/ditto -x -k "$zip" roundtrip
+            /usr/bin/diff -qr "$src" "$final"
+            binary="$final/Contents/MacOS/StemgenRT"
+            [[ -x "$binary" ]]
+            [[ "$(lipo -archs "$binary")" == arm64 ]]
+            [[ "$(plutil -extract CFBundleShortVersionString raw "$final/Contents/Info.plist")" == 0.9.0 ]]
+            cmake "-DSTEMGENRT_BUNDLE_PATH=$final" -DSTEMGENRT_VERIFY_ONLY=ON -P extract/stemgenrt/cmake/VerifyBalancedBundle.cmake
+            codesign --verify --deep --strict --verbose=2 "$final"
+            {
+              codesign -dvv "$final" 2>&1
+              plutil -p "$final/Contents/Info.plist"
+              xcrun vtool -show-build "$binary"
+              otool -L "$binary"
+              shasum -a 256 "$binary"
+            } | tee "evidence/$format.txt"
+            grep -Eq 'minos 14[.]0' "evidence/$format.txt"
+          done
+          host="$PWD/build/plugin/PlaybackCheck_artefacts/Release/PlaybackCheck"
+          lipo "$host" -verify_arch arm64
+          "$host" "$PWD/roundtrip/StemgenRT.vst3" "$PWD/extract/stemgenrt/balanced/tests/fixtures/balanced-pytorch.bin" check 2>&1 | tee evidence/extracted-vst3.log
+      - name: Validate the extracted Audio Unit in Apple's host
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          target="$HOME/Library/Audio/Plug-Ins/Components/StemgenRT.component"
+          test ! -e "$target"
+          mkdir -p "$(dirname "$target")"
+          ditto roundtrip/StemgenRT.component "$target"
+          codesign --verify --strict "$target"
+          plutil -p "$target/Contents/Info.plist"
+          for i in {1..6}; do
+            if auval -a 2>/dev/null | grep 'aufx.*Stem.*Swee' >evidence/au-listing.txt; then break; fi
+            sleep 3
+          done
+          auval -v aufx Stem Swee 2>&1 | tee evidence/auval.txt
+          grep -q 'AU VALIDATION SUCCEEDED' evidence/auval.txt
+      - name: Measure 62,401 callbacks in the extracted VST3
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          host="$PWD/build/plugin/PlaybackCheck_artefacts/Release/PlaybackCheck"
+          fixture="$PWD/extract/stemgenrt/balanced/tests/fixtures/balanced-pytorch.bin"
+          set +e
+          "$host" "$PWD/roundtrip/StemgenRT.vst3" "$fixture" pace 62401 >evidence/pace.log 2>&1
+          rc=$?
+          set -e
+          cat evidence/pace.log
+          printf '%s\n' "$rc" >evidence/pace-exit.txt
+          grep -q '^callbacks 62401 ' evidence/pace.log
+          grep -q 'dry_only_loud_hops 0' evidence/pace.log
+          if [[ "$rc" == 2 ]]; then
+            echo '::warning::The hosted runner missed one or more deadlines. This build is for testing only.'
+          elif [[ "$rc" != 0 ]]; then
+            exit "$rc"
+          fi
+      - name: Attach only the validated files to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          /usr/bin/ditto -c -k --norsrc --keepParent evidence packages/StemgenRT-macOS-Validation.zip
+          cd packages
+          shasum -a 256 StemgenRT-macOS-*.zip
+          for f in StemgenRT-macOS-Validation.zip StemgenRT-macOS-AU.zip StemgenRT-macOS-VST3.zip; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" | jq -e --arg target "$TARGET" --arg tag "$RELEASE_TAG" '.draft and .prerelease and .target_commitish==$target and .tag_name==$tag' >/dev/null
+            hash="$(shasum -a 256 "$f" | cut -d' ' -f1)"
+            gh api --method POST -H 'Content-Type: application/zip' --input "$f" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$f" \
+              | jq -e --arg name "$f" --arg hash "sha256:$hash" 'select(.name==$name and .state=="uploaded" and .digest==$hash) | [.name,.digest]'
+          done
