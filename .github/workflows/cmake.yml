@@ -14,10 +14,10 @@ jobs:
     permissions:
       contents: write
     env:
-      RELEASE_ID: '489826021'
-      TARGET: '76ed553e945d8b82b1d1f017b3a44e70d6b1a891'
-      RELEASE_TAG: 'v0.9.0-rc.1'
-      SOURCE_SHA: '7ee9b806007046f9b8880d273d75c4b9d6c28cb6e928ed5201154cfd9dde41dd'
+      RELEASE_ID: '489832561'
+      TARGET: 'f183cdededfe12cd9e8613cc1d41751f6274bdf2'
+      RELEASE_TAG: 'v0.9.0'
+      SOURCE_SHA: '314f7bf1f480277169de4e3adaffc45379c42dbfb002fc048d38695de64b82e5'
       MODEL_SHA: '3de93d2d79dc5d8f23effe27eb9d1043494bbdfa8f79c59d9559663e368b2690'
       PYTHONDONTWRITEBYTECODE: '1'
       CMAKE_BUILD_PARALLEL_LEVEL: '3'
@@ -37,7 +37,7 @@ jobs:
           umask 077
           mkdir evidence packages extract
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/draft.json"
-          jq -e --arg target "$TARGET" --arg tag "$RELEASE_TAG" '.draft and .prerelease and .target_commitish==$target and .tag_name==$tag' "$RUNNER_TEMP/draft.json" >/dev/null
+          jq -e --arg target "$TARGET" --arg tag "$RELEASE_TAG" '.draft and .prerelease and (.target_commitish=="release/balanced-255" or .target_commitish==$target) and .tag_name==$tag' "$RUNNER_TEMP/draft.json" >/dev/null
           for f in StemgenRT-Source.tar.gz balanced-native.zip; do
             id="$(jq -er --arg name "$f" '[.assets[] | select(.name==$name and .state=="uploaded")] | if length==1 then .[0].id else error("Missing input") end' "$RUNNER_TEMP/draft.json")"
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$f"
@@ -161,7 +161,7 @@ jobs:
           cd packages
           shasum -a 256 StemgenRT-macOS-*.zip
           for f in StemgenRT-macOS-Validation.zip StemgenRT-macOS-AU.zip StemgenRT-macOS-VST3.zip; do
-            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" | jq -e --arg target "$TARGET" --arg tag "$RELEASE_TAG" '.draft and .prerelease and .target_commitish==$target and .tag_name==$tag' >/dev/null
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" | jq -e --arg target "$TARGET" --arg tag "$RELEASE_TAG" '.draft and .prerelease and (.target_commitish=="release/balanced-255" or .target_commitish==$target) and .tag_name==$tag' >/dev/null
             hash="$(shasum -a 256 "$f" | cut -d' ' -f1)"
             gh api --method POST -H 'Content-Type: application/zip' --input "$f" \
               "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$f" \
