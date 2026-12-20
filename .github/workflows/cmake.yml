@@ -26,7 +26,7 @@ jobs:
         shell: bash
     steps:
       - name: Use Python 3.12
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
       - name: Read the two checksum-pinned inputs from the draft
@@ -78,8 +78,14 @@ jobs:
       - name: Check waveform, fallback and bundle identity
         run: |
           set -euo pipefail
-          ctest --test-dir build -C Release --output-on-failure --no-tests=error -V 2>&1 | tee evidence/ctest.log
-          grep -q '100% tests passed, 0 tests failed out of 3' evidence/ctest.log
+          ctest --test-dir build -C Release --output-on-failure --no-tests=error --output-junit "$PWD/evidence/tests.xml" -V 2>&1 | tee evidence/ctest.log
+          python - <<'PY'
+          from xml.etree import ElementTree as ET
+          tests=ET.parse('evidence/tests.xml').findall('.//testcase')
+          assert len(tests)==3 and {t.get('name') for t in tests}=={'waveform','missing_or_damaged_model','bundle_identity'}
+          assert not any(t.find(f) is not None for t in tests for f in ('skipped','failure','error'))
+          print('All three CTest cases passed')
+          PY
       - name: Archive bundles and recheck the exact extracted ZIPs
         run: |
           set -euo pipefail
