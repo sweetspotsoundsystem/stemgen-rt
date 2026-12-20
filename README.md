@@ -6,6 +6,11 @@ plug-in name, VST3 class ID, Audio Unit manufacturer and plug-in code, and
 output order stay the same. The complete bundle replaces the earlier
 plug-in. Its recurrent state and weight files have changed.
 
+Download the [Apple Silicon AU or VST3 and Windows VST3](https://github.com/sweetspotsoundsystem/stemgen-rt/releases/tag/v0.9.0).
+The [Balanced weights](licenses/WEIGHTS-LICENSE.md) use **CC BY-NC-SA 4.0**.
+The Mac test builds are ad-hoc signed and unnotarized. See the
+[installation guide](docs/mac-installation.md) before using them.
+
 ## Set up a live mixer feed
 
 1. Set the audio interface and host to **44.1 kHz** with a **fixed
@@ -67,9 +72,9 @@ ctest --preset release
 python -m unittest discover -s scripts/tests -v
 ```
 
-Use the verified native archive accompanying the release. Once the
-versioned weight asset is available, running the importer without
-`--archive` fetches it from the pinned URL. With the complete source
+Use the [native model archive](https://github.com/sweetspotsoundsystem/StemgenRT-5.8/releases/download/v0.9.0/balanced-native.zip).
+Running the importer without `--archive` downloads and verifies the pinned
+version automatically. With the complete source
 archive, run these commands in `stemgenrt` and pass
 `-DJUCE_ROOT=/absolute/path/to/JUCE` at configure time to use the supplied
 JUCE 8.0.11 source. Otherwise CMake downloads that pinned revision.

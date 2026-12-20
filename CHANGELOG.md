@@ -2,6 +2,7 @@
 
 ## 0.9.0
 
+- License the Balanced model weights under CC BY-NC-SA 4.0.
 - Make Balanced the default in the normal StemgenRT plug-in. Retain its host
   identifiers and stereo Main, Drums, Bass, Other and Vocals routing.
 - Add the jointly trained specialist networks, cross-source correction, native
