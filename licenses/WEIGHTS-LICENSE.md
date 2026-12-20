@@ -3,6 +3,29 @@
 The repository's MIT licence covers its original software. It is not a grant of
 rights in training recordings, nor a clearance for commercial use of weights.
 
+## Balanced in 0.9.0
+
+Axel Delafosse / StemgenRT licenses the Balanced model weights under
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+This covers the FP32 ONNX graph, the native parameters in the AU and VST3
+bundles and the native download. The software has its own license.
+
+When sharing these weights, credit Axel Delafosse / StemgenRT, link to the
+[original model](https://github.com/sweetspotsoundsystem/StemgenRT-5.8/releases/tag/v0.9.0)
+and the license, retain the notices and indicate changes. Use the weights
+for noncommercial purposes. If you share adapted weights, apply the same
+license. See the [full license text](CC-BY-NC-SA-4.0.txt).
+
+The final training stage used MUSDB18-HQ, MoisesDB and 32 additional
+commercial recordings. Dataset credits include Z. Rafii et al.,
+[MUSDB18-HQ](https://zenodo.org/records/3338373) (2019), and I. Pereira,
+F. Araújo, F. Korzeniowski and R. Vogl,
+[MoisesDB](https://arxiv.org/abs/2307.15913) (2023).
+The recordings are excluded from the release. This license covers the
+publisher’s rights in the weights. It grants no rights in the recordings.
+
+## Earlier independent weights
+
 For new distributions of the v0.7 independent weights (also used by software
 0.8.0), the publisher licenses its rights in those weights under
 [CC BY-NC-SA 4.0](CC-BY-NC-SA-4.0.txt). Credit Axel Delafosse / StemgenRT

@@ -1,5 +1,8 @@
 # Optional worker timing
 
+> These notes cover the historical independent build. Use the
+> [Balanced playback checks](m4-final-daw-checks.md) for 0.9.0.
+
 This schema is a single-worker diagnostic. Set
 `STEMGENRT_PACED_INDEPENDENT_WORKERS=1` when enabling `STEMGENRT_TRACE_WORKER=1`.
 Three-worker playback rejects this trace because one calling-thread CPU clock

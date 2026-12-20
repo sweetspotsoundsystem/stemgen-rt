@@ -1,5 +1,8 @@
 # Runtime scheduling
 
+> These notes cover the historical independent build. Use the
+> [Balanced playback checks](docs/m4-final-daw-checks.md) for 0.9.0.
+
 StemgenRT 0.8.0 uses three persistent inference workers. It retains the
 released graph, weights, 13 states, controls, host IDs, residual Other and
 256-sample latency at 128 samples / 44.1 kHz. See [platform evidence](docs/parallel-workers.md)

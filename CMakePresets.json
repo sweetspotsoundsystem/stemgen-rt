@@ -20,9 +20,7 @@
       "inherits": "default",
       "binaryDir": "build-release",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "STEMGENRT_REQUIRE_QUALIFIED_ORT": "ON",
-        "STEMGENRT_DEFAULT_INDEPENDENT_WORKERS": "3"
+        "CMAKE_BUILD_TYPE": "Release"
       }
     },
     {

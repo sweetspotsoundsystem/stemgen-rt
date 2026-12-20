@@ -1,0 +1,69 @@
+{
+  "archive": {
+    "bytes": 31707991,
+    "sha256": "3de93d2d79dc5d8f23effe27eb9d1043494bbdfa8f79c59d9559663e368b2690",
+    "url": "https://github.com/sweetspotsoundsystem/StemgenRT-5.8/releases/download/v0.9.0/balanced-native.zip"
+  },
+  "arm": "balance",
+  "base_native_host": "8d551d49b8c5fe69b0fa738766ac0c38f1f5738e",
+  "checkpoint": "6d96dbad9b9292e716abc00704015fdd69d182ac447efe222bd18eb893d14abe",
+  "endpoint": "1010d314528ca5d3ab0f7d5ee0859c81ccb1ba3475acfe2ed31f20e631235040",
+  "headers": {
+    "band_state_transfer.h": "41c40bb6c8f86e046b3157d0c987413ca0f896907989ad71f396df582d872ab9",
+    "fixed_fourier.h": "5a21866bb7e170dee24addeabd6fc972b99f1b6251172c6c5232b37fd8385922",
+    "fused_chain.h": "94719765e98f27569d562826ef9de0a8b71e66ff08e520c04e93757fb3e90a5c",
+    "fused_specialists.h": "cd635b35342150bf951b13b6c61f78150243c5421f15e5c4d120cefa3b262cc6",
+    "hop_transfer.h": "a226ea5e47bd567812f9e8d0568ceaa457da6400d2e0302d6f6e3a3b623a5d6e",
+    "stem_attention_transfer.h": "57ec08ddc16a6dba580e8841df335a51261f686ecaca4707184d73709d11d3a6"
+  },
+  "manifest": "755ea53b6071a20a5acdb2164cd4e2b2b7bef2942c3fa792882ac869f49bcd8b",
+  "model": {
+    "adapter": "8386c80f3df15e9bc36daa0cb8a2780d11bcb581e7bf10322df85ef0387d2335",
+    "arm": "joint",
+    "contract": {
+      "alignment": 127,
+      "delay": 255,
+      "extra_lookahead": 0,
+      "frames": 128,
+      "graph_states": 15,
+      "host_qualified": false,
+      "input_channels": 2,
+      "rate": 44100,
+      "state_values": 30688,
+      "stem_order": [
+        "drums",
+        "bass",
+        "vocals",
+        "other"
+      ],
+      "tracks": 1
+    },
+    "files": {
+      "head.dat": {
+        "bytes": 146422,
+        "sha256": "82e91c9a7dd6303ba69460c4622bd11773dde730bc3696b8207e4e240b548379"
+      },
+      "network.dat": {
+        "bytes": 31560112,
+        "frames": 128,
+        "matrix_count": 227,
+        "rate": 44100,
+        "schema": 1,
+        "sha256": "6c724612b089bfc9aeb172aa453742b35322bc4ba23806132757f2cde90a7124",
+        "weights": 7821376
+      }
+    },
+    "format": "stemgenrt-native-three-workers-v1",
+    "workers": {
+      "bass": "8cde995331494beceb1ef4ad231d59d5845bf8579ad81a1b2548c365865c554a",
+      "drums": "e2bc6588df06c44b1e1311137dcf8a842e389767058b95becf1a266af8297927",
+      "vocals": "8255684f481b0d0d2c8fd9c63b798731e6234c31b833b6d42b49e7c63a6653d3"
+    }
+  },
+  "name": "dj-stem-balance",
+  "onnx": "220530ec87c7209bfcabef603163a07e4c450b64c49f5ce67d03b8b360d8f5f3",
+  "plan": "5d1928cd6d69588a16317cc74f64b69f7c5109df3da6c1ac239b9211abb2c111",
+  "release": "v0.9.0",
+  "source": "a96ea6fd36e22766efd1c6dce8a77dcf8b50e1b3",
+  "steps": 2240
+}

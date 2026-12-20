@@ -6,8 +6,7 @@ Use a fresh output directory for each attempt; evidence survives failures.
 param(
     [Parameter(Mandatory = $true)] [string]$PluginArchive,
     [Parameter(Mandatory = $true)] [string]$PluginvalPath,
-    [Parameter(Mandatory = $true)] [string]$OutputDirectory,
-    [string]$ExpectedOrtDll
+    [Parameter(Mandatory = $true)] [string]$OutputDirectory
 )
 
 $ErrorActionPreference = "Stop"
@@ -88,12 +87,8 @@ try {
     $null = Get-StemgenRTBundleInventory -Bundle $bundle -ProjectRoot $projectRoot
     $packageArguments = @(
         "-DSTEMGENRT_BUNDLE_PATH=$bundle",
-        "-P", (Join-Path $projectRoot "cmake/VerifyWindowsBundle.cmake")
+        "-P", (Join-Path $projectRoot "cmake/VerifyBalancedBundle.cmake")
     )
-    if ($ExpectedOrtDll) {
-        $sdkDll = (Resolve-Path -LiteralPath $ExpectedOrtDll).Path
-        $packageArguments = @("-DSTEMGENRT_EXPECTED_ORT_DLL=$sdkDll") + $packageArguments
-    }
     $result.package_exit_code = Invoke-EvidenceProcess -Executable $cmake `
         -Arguments $packageArguments -Name "package" -WorkingDirectory $evidence
     if ($result.package_exit_code -ne 0) {

@@ -1,16 +1,49 @@
 # Working on StemgenRT
 
+## Balanced in 0.9.0
+
+All ordinary presets use `balanced/`. Keep the StemgenRT product name,
+bundle ID, manufacturer, plug-in code and bus order. Use one stereo feed
+at 44.1 kHz with fixed live blocks of 128 samples. The live PDC is 127
+samples and total signal delay including acquisition is 255 samples. Retain
+the earlier model for historical checks only. Never add an extra live hop.
+
+- Keep the matching model, training, objectives, data, recovery, evaluation,
+  deployment sources and independent PyTorch fixtures together. Verify
+  `model/training-source` using `python scripts/verify-training-source.py`.
+  Update the C++ headers in the model repository and mirror identical bytes
+  in `balanced/runtime`. The manifest is `balanced/model.json`.
+- Preserve input gain, sample-exact Main and residual Other. The bus order
+  is Main, Drums, Bass, Other, Vocals. Unsupported live settings leave the
+  aligned mix on Main and Other. Keep the confidence envelope unchanged.
+- Never wait, lock, allocate, change thread policy or change host PDC inside
+  the audio callback. Submit immutable state snapshots. Require current
+  generation and input before accepting a helper result. Compute missing
+  results locally and commit only complete hops. Stop helpers before freeing
+  shared transform data. Reset on discontinuity and keep history across
+  continuous mixer transitions.
+- Run `python scripts/download-balanced-model.py` with an authenticated
+  native archive when working offline. Build with `cmake --preset release`,
+  `cmake --build --preset release` and `ctest --preset release`. Run installer
+  and package checks. Use C++20, Chromium clang-format and warnings as errors.
+  Treat waveform agreement, callback deadlines, listening, physical hardware
+  and installed DAW results as separate evidence. On macOS use
+  `scripts/qualify-macos.sh` for the actual VST3 and install complete bundles.
+
+## Historical independent model in 0.8.0
+
+The rest of this file applies to `STEMGENRT_LEGACY_INDEPENDENT=ON` only.
+
 StemgenRT is a JUCE/ONNX Runtime stereo source-separation plugin. The released independent model uses a 128-sample hop at 44.1 kHz with thirteen persistent states. Graph delay plus asynchronous scheduling totals 256 samples with a 128-sample host buffer. Keep model identity and streaming behavior synchronized across runtime, tests and packaging. Use the established StemgenRT product name, bundle ID and plug-in code for release compatibility.
 
 ## Commands
 
 ```bash
 ./scripts/download-onnxruntime.sh  # macOS; .ps1 on Windows
-cmake --preset release
+cmake --preset release -DSTEMGENRT_LEGACY_INDEPENDENT=ON
 cmake --build --preset release
 ctest --preset release
-./scripts/install-plugins.sh --release
-./scripts/qualify-macos.sh ../stemgenrt-m4-evidence
+./scripts/qualify-independent-macos.sh ../stemgenrt-m4-evidence
 ```
 
 Use the installer to replace entire macOS bundles, rather than `cp -R` over existing bundles. Sign embedded dylibs before outer bundles. Apple builds use arm64/macOS 14+, with the official ORT 1.26.0 CPU SDK. Windows loads the sibling ORT DLL explicitly. Keep the macOS VST3 auto-manifest helper disabled; Windows retains its manifest.

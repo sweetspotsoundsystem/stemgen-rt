@@ -1,5 +1,8 @@
 # Test StemgenRT on Apple Silicon
 
+> These notes cover the historical independent build. Use the
+> [Balanced playback checks](docs/m4-final-daw-checks.md) for 0.9.0.
+
 Use native arm64 macOS 14+, 44.1 kHz and the released independent-model graph
 (SHA-256 starts `0a49388dd2a4`). It has 13 states and a 128-sample hop. With a
 128-sample host buffer the graph-plus-worker latency is 256 samples. Previous
@@ -7,7 +10,7 @@ model measurements do not establish this model's real-time performance.
 
 The 0.8.0 source default is three independent workers. Current M4 sustained,
 M1 Pro quick and Windows results are in [parallel-worker evidence](docs/parallel-workers.md).
-`scripts/qualify-macos.sh` checks the current three-worker default. The scheduling
+`scripts/qualify-independent-macos.sh` checks the current three-worker default. The scheduling
 comparison below explicitly selects one worker to preserve its controlled
 comparison and schema-2 trace semantics. The October 20/23 results below are
 historical evidence for that single-worker path.
@@ -112,7 +115,7 @@ From a clean checkout:
 
 ```sh
 git lfs pull
-./scripts/qualify-macos.sh "$HOME/Desktop/stemgenrt-070-qualification"
+./scripts/qualify-independent-macos.sh "$HOME/Desktop/stemgenrt-070-qualification"
 bash scripts/diagnose-runtime-parity.sh . "$HOME/Desktop/stemgenrt-070-parity"
 ```
 

@@ -1,157 +1,119 @@
 # StemgenRT
 
-**StemgenRT** separates stereo audio into Drums, Bass, Vocals and Other
-using three independently trained models. Other is the input minus those three
-estimates. The plug-in retains the **StemgenRT** name, host IDs and controls.
-The independent model was introduced in 0.7.0.
+StemgenRT separates **one stereo mixer output** into Drums, Bass, Other and
+Vocals in real time. Version 0.9.0 uses **Balanced** automatically. The
+plug-in name, VST3 class ID, Audio Unit manufacturer and plug-in code, and
+output order stay the same. The complete bundle replaces the earlier
+plug-in. Its recurrent state and weight files have changed.
 
-This checkout prepares **0.8.0**, adding [three independent inference workers](docs/parallel-workers.md)
-and [platform scheduling](RUNTIME_SCHEDULING.md) to the existing plugin. Source
-builds and CI bundles select three workers by default.
-The model weights, streaming interface and latency are unchanged.
+Download the [Apple Silicon AU or VST3 and Windows VST3](https://github.com/sweetspotsoundsystem/stemgen-rt/releases/tag/v0.9.0).
+The [Balanced weights](licenses/WEIGHTS-LICENSE.md) use **CC BY-NC-SA 4.0**.
+The Mac test builds are ad-hoc signed and unnotarized. See the
+[installation guide](docs/mac-installation.md) before using them.
 
-The 0.8.0 launch candidate targets **Apple Silicon macOS 14+, 44.1 kHz**
-(AU/VST3). **Windows x86-64 is experimental** and still has measured underruns.
-The old 0.7.0 binaries predate the runtime fixes and are retained as historical
-artifacts; use the current candidate for qualification. A new official release
-has not been tagged. Current macOS CI packages are ad-hoc signed and unnotarized.
-See [installation/signing](docs/mac-installation.md) and
-[the final M4 DAW checks](docs/m4-final-daw-checks.md).
+## Set up a live mixer feed
 
-## Audio and performance
+1. Set the audio interface and host to **44.1 kHz** with a **fixed
+   128-sample buffer**. Insert one instance on the stereo input.
+2. Route the stereo outputs to individual channels. Their order is Main,
+   Drums, Bass, Other, Vocals. Main always carries the delayed full mix.
+   Mute Main when listening to the four stems together to avoid doubling
+   the input.
+3. Check that the editor says **Separating live audio** and audition each
+   output. Test the complete set on the target computer before a show.
 
-Use **44.1 kHz**. Output buses are Main, Drums, Bass, Other, Vocals; Main is the
-complete delayed input. A 128-sample host buffer gives **256 samples / 5.805 ms**
-of graph-plus-worker latency, excluding hardware latency. Larger or irregular
-buffers include their additional scheduling reserve in reported latency.
-At unsupported sample rates the release UI explicitly requests 44.1 kHz.
+The plug-in receives 128 samples at a time. The separated output trails the
+input by 127 samples, which is the live latency reported to the host for
+plug-in delay compensation (PDC). Acquisition plus alignment is
+**255 samples or 5.782 ms**. Audio interface I/O, further host buffering and
+other effects can add latency. The processing deadline is **2.9025 ms per
+callback**. A low signal delay alone cannot guarantee uninterrupted audio.
 
-| Host buffer (samples) | 64 | 128 | 256 | 512 | 1024 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Reported PDC (samples) | 320 | 256 | 384 | 640 | 1152 |
-| Reported PDC (ms) | 7.26 | 5.80 | 8.71 | 14.51 | 26.12 |
+Other sample rates, unsupported live buffer sizes or missing weights leave
+the full mix on Main and Other. The three learned outputs go silent. The
+editor shows the cause. A live interruption clears the affected model
+history. The fallback counter records unexpected dry samples in a live
+session. It cannot see audio driver overruns. Offline rendering prepared at
+44.1 kHz accepts varying block sizes and reports 254 samples of PDC.
 
-Model synthesis-frame latency is separately 256 samples / 5.805 ms; adding the
-asynchronous queue under that convention gives 384 samples / 8.707 ms at a
-128-sample host buffer. Reported PDC and synthesis-frame latency use different
-reference points. Neither is device round-trip latency.
+## Compatibility
 
-The listening comparison favored cleaner vocals, better silence behavior and
-less vocal bleed in drums and bass. Other can contain stronger residual errors.
-The three-worker runtime measured 0.694 ms per complete inference hop on the
-M4, versus 2.304 ms with one worker. Its balanced sustained standalone test
-recorded no missed results or underruns across 60 measured minutes per mode.
-The M1 Pro quick comparison measured 1.060 ms versus 2.244 ms, with no missed
-results across 40,000 measured plugin callbacks per mode. These are separate
-machine results; the M1 Pro has not received the same endurance test. The user
-also reports stable playback in Ableton on the M4, without a separately inspected
-DAW timing trace. On the Ryzen 5 5500, the Windows candidate improved average
-inference from 3.246 ms with one worker to 1.525 ms with three, but still missed 224 results across
-40,400 callbacks. It does not yet pass the 128-sample playback gate. See
-[platform evidence](docs/parallel-workers.md) for exposure and comparison limits.
-The published 0.7.0 release bundles precede these runtime improvements.
-Correctness tests and algorithmic latency do not establish the CPU deadline.
-The audio callback never waits for inference; missed output uses aligned fallback.
-See [model details](model/README.md) and [M4 testing](M4_TESTING.md).
+| Target | Formats | Requirements |
+| --- | --- | --- |
+| Windows x64 | VST3 | AVX2, FMA, F16C and OS support for AVX state |
+| Apple Silicon | Audio Unit, VST3 | arm64, macOS 14 or later |
 
-## Build
+Keep the entire `StemgenRT.vst3` or `StemgenRT.component` folder intact.
+The plug-in reads its own authenticated native model files. It needs no
+Python installation, network connection, GPU or ONNX Runtime during playback.
+Close the DAW before replacing the previous bundle. Keep a backup outside
+plug-in scan paths. Avoid duplicate installations at the user and system levels.
 
-On an Apple Silicon Mac, use native arm64 CMake/Ninja and Xcode command-line tools:
+See the [model and playback evidence](model/README.md),
+[macOS installation notes](docs/mac-installation.md),
+[M4 DAW checklist](docs/m4-final-daw-checks.md) and
+[Windows validation notes](docs/windows-debugging.md). The macOS build is
+ad-hoc signed by default. The Windows build is unsigned. Physical M4, M4 Pro,
+audio-interface and installed DAW qualification remain open.
+
+## Build and test
+
+Use a fresh build directory, CMake 3.24 or newer, Ninja, Python 3.12 and a
+C++20 toolchain. Use the x64 MSVC developer shell on Windows or native Xcode
+tools on macOS. Cloning with `GIT_LFS_SKIP_SMUDGE=1` skips historical graphs.
+The default build never uses those graphs.
 
 ```sh
-git lfs pull
-./scripts/download-onnxruntime.sh
-cmake --preset release -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build --preset release --parallel 4
-ctest --preset release
-./scripts/install-plugins.sh --release
-```
-
-The macOS installer replaces complete bundles and signs embedded libraries before
-the outer bundle. For Windows x64 (Windows 10 version 1803 or later), use a Visual
-Studio developer shell with Ninja and the x64 Visual C++ runtime installed ([official Microsoft download](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)).
-This is also a prerequisite for prebuilt Windows ZIPs; install the x64 v14
-redistributable, including `MSVCP140_ATOMIC_WAIT.dll`. Windows ZIPs are unsigned.
-[Host validation and crash evidence](docs/windows-debugging.md) remain necessary
-for the Ableton insertion report; the synthetic restart regression is fixed.
-
-Build with:
-
-```powershell
-git lfs pull
-./scripts/download-onnxruntime.ps1
+python scripts/verify-training-source.py
+python scripts/download-balanced-model.py --archive /path/to/balanced-native.zip
 cmake --preset release
 cmake --build --preset release --parallel 4
 ctest --preset release
-./scripts/install-plugins.ps1 -Release
+python -m unittest discover -s scripts/tests -v
 ```
 
-The Windows installer validates all four models and required binaries, verifies
-the staged copy, and preserves the previous installation until replacement
-succeeds. Close the DAW before installing. Keep `onnxruntime.dll` beside the VST3
-binary and retain the complete Resources directory. Single-worker diagnostic
-builds can set `-DSTEMGENRT_DEFAULT_INDEPENDENT_WORKERS=1` during configuration.
-The source contains the actual model via Git LFS and independent PyTorch fixtures.
+Use the [native model archive](https://github.com/sweetspotsoundsystem/StemgenRT-5.8/releases/download/v0.9.0/balanced-native.zip).
+Running the importer without `--archive` downloads and verifies the pinned
+version automatically. With the complete source
+archive, run these commands in `stemgenrt` and pass
+`-DJUCE_ROOT=/absolute/path/to/JUCE` at configure time to use the supplied
+JUCE 8.0.11 source. Otherwise CMake downloads that pinned revision.
 
-## Model and training code
+On macOS, install a tested build with `./scripts/install-plugins.sh --release`.
+On Windows use `.\scripts\install-plugins.ps1 -Release`. Both installers stage
+and check complete bundles. For an isolated macOS VST3 timing run, use
+`./scripts/qualify-macos.sh /absolute/path/to/new-evidence-directory`.
+To transfer an offline kit to a Mac, run
+`./scripts/package-macos-handoff.sh /absolute/new-kit /path/to/balanced-native.zip`
+from a clean checkout with pinned JUCE under `libs/juce`. This includes
+weights, so observe the release's distribution terms.
 
-The self-contained FP32 ONNX graph has 14 inputs and 14 outputs: audio plus 13
-persistent states. Five belong to Drums, four to Bass and four to Vocals.
-The full interface and authenticated EMA identities are under `model/`.
+The test host checks PyTorch agreement, live and offline alignment,
+monitoring while stopped, seek recovery, bypass, invalid input, individual
+output buses, and missing or damaged weights.
 
-Matching model, training, objectives, data augmentation, optimizer/EMA recovery,
-evaluation and export code is maintained in
-[StemgenRT-5.8](https://github.com/sweetspotsoundsystem/StemgenRT-5.8), with a
-matching source archive at `model/training-source/stemgenrt-0.8.0.tar.gz`.
-Private experiment archives and draft papers are excluded from this release.
+## Model and training source
 
-Legacy v0.6.1/v0.6.2 release attachments and CI downloads from before the v0.7
-independent models have been withdrawn pending provenance and rights review.
-Historical source tags and research baseline descriptions remain. Git/LFS
-history and existing copies are not erased by this withdrawal. See the
-[weights notice](licenses/WEIGHTS-LICENSE.md).
+The specialists start from the earlier Drums, Bass and Vocals models.
+Joint training updates all three and a small attention stage that compares
+estimates in 32 frequency bands. The correction uses the current input and
+history. Other is reconstructed from Main and the three retained estimates.
+The [complete training distribution](model/training-source/README.md)
+includes data processing, objectives, checkpoint recovery, evaluation,
+native export, ONNX export and tests. See the
+[public training repository](https://github.com/sweetspotsoundsystem/StemgenRT-5.8)
+for development history.
 
-## Scheduling diagnostics
+For historical reproduction only, `-DSTEMGENRT_LEGACY_INDEPENDENT=ON` selects
+the earlier independent ONNX code with its own Git LFS graphs and runtime.
+Older [worker results](docs/parallel-workers.md) apply to that implementation.
 
-The optional single-worker macOS comparison independently controls synthetic
-callback and worker scheduling while retaining this exact graph and the
-production ORT configuration. It explicitly selects one worker in both traced
-and untraced trials; it does not measure the three-worker default. It runs four
-balanced short rounds, two five-minute endurance
-trials with a real-time synthetic callback, then separate worker traces:
+## Distribution
 
-```sh
-git lfs pull
-./scripts/download-onnxruntime.sh
-python3 scripts/compare-paced-scheduling-macos.py \
-  --output /path/to/new-scheduling-results \
-  --power-notes "AC; Low Power Mode off; actual workloads"
-```
-
-Allow about 20 minutes after building. Return the result ZIP. Initial and final
-Mach policy readbacks, callback timing, queue misses, underruns and reconstruction
-must all pass their existing gates. Failed timing trials are retained while the
-comparison continues. These explicit controls do not install a plugin or qualify
-a DAW. See [the protocol](M4_TESTING.md).
-
-For the next qualification stage, use `--protocol long-soak`. It runs two
-separate 30-minute real-time-worker trials with a 30-minute QoS-worker control
-between them, all with a real-time synthetic callback and tracing disabled.
-Allow about 90 minutes after compilation. The plan records every trial and its
-exact exposure before measurement; all original correctness and timing gates
-remain required.
-
-## Licences and source
-
-Original code is MIT. The JUCE-linked open-source binary uses AGPLv3 terms;
-JUCE 8.0.11 embeds the MIT VST3 SDK 3.8. See [bundled notices](licenses/README.txt).
-Distribute each binary with its matching `StemgenRT-Source.tar.gz` CI artifact,
-which includes plugin code, pinned JUCE source and the matching model/training
-package. Rebuild with the supplied JUCE source using `-DCPM_JUCE_SOURCE=/path/to/JUCE`.
-Downloaded ORT and build dependencies retain their own terms. ONNX Runtime
-telemetry is disabled before sessions are created.
-
-[Weights have separate non-commercial terms](licenses/WEIGHTS-LICENSE.md).
-Those terms do not establish third-party dataset rights or commercial clearance.
-The [model card and quality results](https://github.com/sweetspotsoundsystem/StemgenRT-5.8/blob/main/MODEL_CARD.md)
-report the vocal gain and residual Other regression. The manuscript remains private.
+See [software and JUCE notices](licenses/README.txt) and the separate
+[weights notice](licenses/WEIGHTS-LICENSE.md). Original code is MIT.
+The JUCE-linked open-source binaries use the AGPLv3 route. Distribute the
+matching source archive alongside binaries. Generate it from the committed
+tree with `python scripts/package-source.py --juce-source libs/juce --output
+StemgenRT-Source.tar.gz`. It contains the plug-in, JUCE and training
+sources. The weight archive is separate.
