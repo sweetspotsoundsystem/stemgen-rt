@@ -1,12 +1,12 @@
 {
-  "stemgenrt-0.8.0.tar.gz": "06a1b0ee033354b4ae978541aaac1defb51f0333c442b8c8ecb556e65ca6be1c",
-  "public_source_commit": "029c3254fcc252e8d9dfde32cff46bb3cbb8fae2",
-  "public_source_tree": "53759fd09a4af5e9ca03c6ae164201955f22c8d7",
+  "public_source_commit": "c8210f63a6048ba6544dbb8ed7a3e150ba2085ec",
+  "public_source_tree": "2fc9bd157b935e4876947467e6b1660350540cd7",
   "public_source_repository": "https://github.com/sweetspotsoundsystem/StemgenRT-5.8",
-  "release": "v0.8.0",
+  "release": "v0.9.0",
   "source_date_epoch": 1580601600,
   "build_tools": {
     "build": "1.6.1",
     "hatchling": "1.32.4"
-  }
+  },
+  "stemgenrt-0.9.0.tar.gz": "ef4da690aad3ce985929751115d63d41fa593f1c5638856f215db16260002b85"
 }

@@ -4,6 +4,23 @@
 # $ cmake --version
 cmake_minimum_required(VERSION 3.22)
 
+# All normal presets build Balanced. Keep the independent graph and its
+# diagnostics available to reproduce earlier releases.
+option(STEMGENRT_LEGACY_INDEPENDENT "Build the historical ONNX plug-in" OFF)
+if(NOT STEMGENRT_LEGACY_INDEPENDENT)
+  if(APPLE)
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target Apple Silicon")
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET OR CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "14.0")
+      set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS version" FORCE)
+    endif()
+  endif()
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  project(StemgenRT VERSION 0.9.0 LANGUAGES C CXX)
+  enable_testing()
+  add_subdirectory(balanced plugin)
+  return()
+endif()
+
 # The official ONNX Runtime 1.26.0 arm64 dylib has LC_BUILD_VERSION minos 14.0.
 # Keep the entire product at that baseline so the plugin never advertises a
 # deployment target lower than one of its required embedded libraries. Also

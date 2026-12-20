@@ -1,5 +1,8 @@
 # Three-worker execution
 
+> These notes cover the historical independent build. Use the
+> [Balanced playback checks](m4-final-daw-checks.md) for 0.9.0.
+
 Source builds and CI artifacts default to one model per persistent inference
 worker (three total). `-DSTEMGENRT_DEFAULT_INDEPENDENT_WORKERS=1` builds the
 single-worker diagnostic control. Before model

@@ -1,0 +1,16 @@
+#pragma once
+
+#include <cstddef>
+
+namespace balanced {
+inline constexpr char kVersion[] = "@PROJECT_VERSION@";
+struct FileIdentity {
+  const char* name;
+  const char* sha256;
+  std::size_t bytes;
+};
+inline constexpr FileIdentity kManifest{"manifest.json", "@manifest@", @manifest_bytes@};
+inline constexpr FileIdentity kNetwork{"network.dat", "@network_hash@", @network_bytes@};
+inline constexpr FileIdentity kHead{"head.dat", "@head_hash@", @head_bytes@};
+inline constexpr char kFixtureHash[] = "@fixture_hash@";
+}  // namespace balanced

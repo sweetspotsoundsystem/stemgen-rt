@@ -1,6 +1,8 @@
 .vs
 .vscode
 libs/
+/model/balanced/
+/model/.balanced-*/
 build/
 build-release/
 build-*/

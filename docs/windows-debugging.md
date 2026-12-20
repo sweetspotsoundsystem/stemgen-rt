@@ -8,22 +8,23 @@ pluginval report; its analysis is below.
 
 ## Automated coverage
 
-The existing C++ tests link the processor directly. Windows CI now also validates
+The Balanced C++ test host loads the built VST3. Windows CI also validates
 the distributable ZIP with [pluginval](https://github.com/Tracktion/pluginval):
 
 - Extract into a separate directory and verify the expected model identity,
-  x86-64 binaries, manifest and bundled runtime against the build SDK.
+  x86-64 binary, native weights, embedded notices and VST3 class ID.
 - Load the VST3 through a host, with editor tests enabled, at 44.1/48/96 kHz and
-  64/128/256/512/1024/4096 samples per callback. Only 44.1 kHz enables separation; the
-  other rates exercise safe fallback.
+  64/128/256/512/1024/4096 samples per callback. Live separation requires
+  44.1 kHz and 128 samples. Other settings exercise dry fallback.
 - Fail CI on a validation error or crash. Keep logs, binary hashes and the exact
   Release VST3 PDB in a diagnostics artifact, including after validation failure.
 
 This covers packaging and host lifecycle compatibility. It does not establish
 Ableton compatibility, sustained real-time performance or a fix for this report.
-The processor regression also simulates a host that deactivates/reactivates in
-response to every latency notification, at 128 and 4096 samples. It requires the
-restart requests to settle, and checks actual buffer/rate changes still notify.
+The legacy processor regression covers repeated latency notifications.
+Balanced uses 127 samples of live PDC throughout reactivation, including
+unsupported sample rates and buffer sizes. The new host checks repeated
+preparation, offline changes, bus layouts and continuous monitoring.
 Symbols from a different build cannot reliably decode an existing release dump.
 
 To validate locally, extract pluginval v1.0.4 for Windows, install CMake and use

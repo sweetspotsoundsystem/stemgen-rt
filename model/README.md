@@ -1,4 +1,73 @@
-# StemgenRT model identity (introduced in 0.7.0)
+# Balanced model and timing
+
+Version 0.9.0 uses the `balance` endpoint trained for 2,240 GPU updates. It
+starts with three specialist networks and updates every parameter of those
+networks and the joint output correction. Together they have 7,902,308
+trainable parameters. See the [matching training archive](training-source/README.md)
+and the [native manifest and file hashes](../balanced/model.json).
+
+## What changed
+
+Two sets of training examples teach different skills. Real passages, blends
+and reference-guided assignment teach the separator where an instrument
+belongs. Mutes, solos and isolated instruments test what should stay fixed
+when another source changes. Their gradients are normalized separately.
+When they disagree the intervention term gets more weight. The gain of the
+input signal is preserved.
+
+During playback each specialist estimates its own stereo output. In each
+of 32 frequency bands the correction compares the estimates and the
+residual, using the current block and past observations. No separate deck
+signals or future blocks are supplied. The correction and workers maintain
+15 recurrent tensors with 30,688 values. Live processing uses the current
+128-sample stereo block at 44.1 kHz. The corrected output has 127 samples
+of alignment, giving **255 samples (5.782 ms)** including acquisition.
+
+## Waveform quality
+
+Pooled waveform SDR uses the sum of reference energy over all sources and
+channels divided by the sum of squared errors, expressed in dB.
+
+| FP32 model | 426 passages | 230 with all four sources | 12 continuous minutes |
+| --- | ---: | ---: | ---: |
+| Independent v0.7 | 5.027 | 5.285 | 5.059 |
+| Starting attention model | 5.426 | 5.738 | 5.383 |
+| Balanced | **6.328** | **6.118** | **6.375** |
+
+The matched change to the gradient rule accounts for about 0.08 dB on
+the 426 passages. The change from the independent model also includes
+joint training, cross-source correction, new training examples and source
+assignment supervision. These sets reuse development material. The
+230 passages are a subset. Some busy excerpts and solo/mute controls
+regressed. No blind listening or independent holdout conclusion follows
+from these scores.
+
+## Playback checks
+
+Windows x64 stores selected weight matrices in 16-bit form and performs
+arithmetic and recurrent processing in FP32. The portable implementation
+uses FP32 weights. The packaged VST3 test compares all four outputs to an
+independent CPU PyTorch fixture, checks sample-exact Main and reconstructs
+the input across the four stem buses. Dry fallback routes the delayed input
+to Main and Other. A 64-sample recovery fade and the linked level envelope
+protect the learned outputs. Other therefore carries their net error.
+
+A 128-sample callback has **2.9025 ms** to finish. The callback takes Drums
+and starts two helpers on private snapshots for Bass and Vocals. If a
+helper is delayed, the callback starts the branch itself and can still
+accept a complete current result at a fixed calculation boundary. It never
+waits or moves a stem into the next block. A late result from an old
+generation cannot enter the stream.
+
+Run `PlaybackCheck <bundle> <fixture> check` for correctness or
+`PlaybackCheck <bundle> <fixture> pace 62401` for three minutes of timed
+callbacks. The fixture is `balanced/tests/fixtures/balanced-pytorch.bin`
+from the repository root. Timing results describe their test host only.
+Audio interface and installed DAW performance require separate checks.
+
+## Historical independent model
+
+The remaining notes describe the earlier releases and their legacy build.
 
 The bundled FP32 graph contains independent Drums, Bass and Vocals models,
 each using its final 40,000-update parameter EMA. Other is the previous input

@@ -3,6 +3,17 @@
 The repository's MIT licence covers its original software. It is not a grant of
 rights in training recordings, nor a clearance for commercial use of weights.
 
+## Balanced in 0.9.0
+
+The Balanced training schedule included MUSDB18-HQ, MoisesDB and 32
+additional commercial recordings. The earlier v0.7 grant applies only to
+the identified independent weights. No new redistribution grant for
+Balanced is included here. Confirm distribution permission and terms with
+the publisher before redistributing the ONNX graph, native archive or
+bundled plug-ins. The same notice applies to both deployment formats.
+
+## Earlier independent weights
+
 For new distributions of the v0.7 independent weights (also used by software
 0.8.0), the publisher licenses its rights in those weights under
 [CC BY-NC-SA 4.0](CC-BY-NC-SA-4.0.txt). Credit Axel Delafosse / StemgenRT

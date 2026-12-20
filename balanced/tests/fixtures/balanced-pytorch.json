@@ -1,0 +1,24 @@
+{
+  "checkpoint": "6d96dbad9b9292e716abc00704015fdd69d182ac447efe222bd18eb893d14abe",
+  "format": "little-endian-f32",
+  "input": [
+    2,
+    12544
+  ],
+  "manifest": "755ea53b6071a20a5acdb2164cd4e2b2b7bef2942c3fa792882ac869f49bcd8b",
+  "order": [
+    "drums",
+    "bass",
+    "vocals",
+    "other"
+  ],
+  "original_frames": 12361,
+  "output": [
+    4,
+    2,
+    12544
+  ],
+  "pytorch": "2.8.0+cu128",
+  "sha256": "239cb52ae0488a92af2f228d8e21d378b8b0cd6893f0380df1d2a111e0d80664",
+  "source": "a96ea6fd36e22766efd1c6dce8a77dcf8b50e1b3"
+}

@@ -1,6 +1,6 @@
 # macOS installation and signing status
 
-Apple Silicon, macOS 14 or later, stereo 44.1 kHz. Current CI candidates are
+Use Apple Silicon, macOS 14 or later, stereo 44.1 kHz and fixed 128-sample live buffers. Current CI candidates are
 ad-hoc signed test builds. They are **not Developer ID signed or notarized**;
 macOS may refuse to load an internet-downloaded candidate. Do not advertise these
 as a frictionless public installer. Do not disable Gatekeeper globally.
@@ -18,15 +18,13 @@ available; if the host offers no approval path for the plugin, use a local sourc
 build for testing. Signing and notarization are still required for the intended
 broad launch. See [Apple's Developer ID guidance](https://developer.apple.com/developer-id/).
 
-After membership and certificates are available, configure Release with
-`-DSTEMGENRT_MACOS_SIGN_IDENTITY='Developer ID Application: Name (TEAM)'`.
-Store notarization credentials in a local keychain profile using `xcrun notarytool
-store-credentials`; never commit credentials. The bundle-sealing helper signs
-embedded libraries before the outer bundle and enables timestamps and hardened
-runtime for a real identity. Then run:
+For a Developer ID distribution, store notarization credentials in a
+local keychain profile using `xcrun notarytool store-credentials`. Keep
+credentials out of version control. The native verifier checks the
+model before signing with timestamps and hardened runtime.
 
 ```sh
-bash scripts/notarize-macos.sh build 'Developer ID Application: Name (TEAM)' \
+bash scripts/notarize-macos.sh build-release 'Developer ID Application: Name (TEAM)' \
   profile-name /path/to/new/StemgenRT-macOS.dmg
 ```
 

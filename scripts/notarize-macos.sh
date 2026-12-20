@@ -20,7 +20,7 @@ for pair in 'VST3/StemgenRT.vst3' 'AU/StemgenRT.component'; do
   ditto "$bundle" "$staging_dir/payload/${pair##*/}"
   cmake "-DSTEMGENRT_BUNDLE_PATH=$staging_dir/payload/${pair##*/}" \
     "-DSTEMGENRT_SIGN_IDENTITY=$identity" \
-    -P "$repo_dir/cmake/SignAndVerifyAppleBundle.cmake"
+    -P "$repo_dir/cmake/VerifyBalancedBundle.cmake"
 done
 cp "$repo_dir/docs/mac-installation.md" "$staging_dir/payload/INSTALL.txt"
 hdiutil create -volname StemgenRT -srcfolder "$staging_dir/payload" -format UDZO "$output"

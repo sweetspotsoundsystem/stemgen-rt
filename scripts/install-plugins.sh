@@ -2,7 +2,7 @@
 # Install StemgenRT plugins to the current user's macOS plugin directories.
 # Usage: ./scripts/install-plugins.sh [--debug|--release] [--sign-identity "Developer ID Application: ..."]
 #
-# Qualified Release artifacts are installed by default.
+# Release artifacts are installed by default.
 # For local Debug development: ./scripts/install-plugins.sh --debug
 # For distribution signing:
 #   ./scripts/install-plugins.sh --release --sign-identity "Developer ID Application: Your Name (XXXXXXXXXX)"
@@ -16,7 +16,7 @@ usage() {
     echo "Usage: ./scripts/install-plugins.sh [--debug|--release] [--sign-identity \"Developer ID Application: ...\"]"
     echo ""
     echo "Options:"
-    echo "  --release          Install qualified Release artifacts (default)"
+    echo "  --release          Install Release artifacts (default)"
     echo "  --debug            Install Debug artifacts"
     echo "  --sign-identity ID Sign staged bundles with ID instead of ad-hoc signing"
     echo "  -h, --help         Show this help"
@@ -69,7 +69,7 @@ command -v ditto >/dev/null 2>&1 || fail "ditto is required"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ARTEFACTS_DIR="$PROJECT_ROOT/$BUILD_DIR/plugin/AudioPlugin_artefacts/$BUILD_TYPE"
-SEAL_SCRIPT="$PROJECT_ROOT/cmake/SignAndVerifyAppleBundle.cmake"
+SEAL_SCRIPT="$PROJECT_ROOT/cmake/VerifyBalancedBundle.cmake"
 
 AU_PLUGIN="$ARTEFACTS_DIR/AU/StemgenRT.component"
 VST3_PLUGIN="$ARTEFACTS_DIR/VST3/StemgenRT.vst3"
@@ -140,8 +140,7 @@ install_bundle() {
         fail "failed to stage the $format_name bundle"
     fi
 
-    # The central sealer owns install-name normalization, nested-to-outer
-    # signing order, model/ORT validation, and strict signature verification.
+    # Validate the native model, sign the staged bundle and verify the seal.
     if ! cmake \
         "-DSTEMGENRT_BUNDLE_PATH=$staged_bundle" \
         "-DSTEMGENRT_SIGN_IDENTITY=$SIGN_IDENTITY" \

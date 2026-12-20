@@ -4,13 +4,20 @@ function Get-StemgenRTBundleInventory {
     if (-not (Test-Path -LiteralPath $Bundle -PathType Container)) {
         throw "VST3 bundle not found: $Bundle"
     }
-    $model = Get-Content -LiteralPath (Join-Path $ProjectRoot 'model/independent-model.json') -Raw | ConvertFrom-Json
-    $partitions = Get-Content -LiteralPath (Join-Path $ProjectRoot 'model/parallel/manifest.json') -Raw | ConvertFrom-Json
-    if ($partitions.parent_sha256 -ne $model.onnx_sha256) {
-        throw 'Parent and partition manifests disagree'
+    $contract = Get-Content -LiteralPath (Join-Path $ProjectRoot 'balanced/model.json') -Raw | ConvertFrom-Json
+    $resources = Join-Path $Bundle 'Contents/Resources'
+    $manifest = Join-Path $resources 'Balanced/manifest.json'
+    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -ne $contract.manifest) {
+        throw 'The packaged Balanced manifest is missing or changed'
     }
-    foreach ($relative in @('Contents/x86_64-win/StemgenRT.vst3', 'Contents/x86_64-win/onnxruntime.dll',
-                           'Contents/Resources/ONNXRuntime-LICENSE.txt', 'Contents/Resources/ONNXRuntime-ThirdPartyNotices.txt',
+    if ((Test-Path -LiteralPath (Join-Path $Bundle 'Contents/x86_64-win/onnxruntime.dll')) -or
+        (Test-Path -LiteralPath (Join-Path $resources 'model.onnx')) -or
+        (Test-Path -LiteralPath (Join-Path $resources 'model.onnx.data')) -or
+        (Test-Path -LiteralPath (Join-Path $resources 'parallel'))) {
+        throw 'Found a mixture of current and previous plug-in files'
+    }
+    foreach ($relative in @('Contents/x86_64-win/StemgenRT.vst3', 'Contents/Resources/moduleinfo.json',
                            'Contents/Resources/licenses/StemgenRT-MIT.txt', 'Contents/Resources/licenses/AGPL-3.0.txt',
                            'Contents/Resources/licenses/JUCE-NOTICES.txt', 'Contents/Resources/licenses/WEIGHTS-LICENSE.md',
                            'Contents/Resources/licenses/CC-BY-NC-SA-4.0.txt', 'Contents/Resources/licenses/README.txt')) {
@@ -19,18 +26,22 @@ function Get-StemgenRTBundleInventory {
             throw "Required plugin/runtime file or notice missing or empty: $path"
         }
     }
-    $models = @(@{ path = 'model.onnx'; sha256 = $model.onnx_sha256; bytes = $model.bytes })
-    foreach ($branch in $partitions.branches) {
-        if ($branch.path -notin @('drums.onnx', 'bass.onnx', 'vocals.onnx')) {
-            throw 'Unexpected partition path'
-        }
-        $models += @{ path = 'parallel/' + $branch.path; sha256 = $branch.sha256; bytes = $branch.bytes }
+    # The Steinberg manifest allows trailing commas. Check the fields directly
+    # for compatibility with Windows PowerShell as well as newer PowerShell.
+    $module = Get-Content -LiteralPath (Join-Path $resources 'moduleinfo.json') -Raw
+    $version = [regex]::Escape($contract.release.Substring(1))
+    if ($module -cnotmatch ('"Version"\s*:\s*"' + $version + '"') -or
+        $module -cnotmatch '"Name"\s*:\s*"StemgenRT"' -or
+        $module -cnotmatch '"CID"\s*:\s*"ABCDEF019182FAEB537765655374656D"') {
+        throw 'The VST3 identifier, name or release version differs'
     }
-    if ($models.Count -ne 4 -or (@($partitions.branches.path | Sort-Object -Unique)).Count -ne 3) {
-        throw 'Require all three independent partitions'
+    $modelDirectory = Join-Path $resources 'Balanced'
+    if (@(Get-ChildItem -LiteralPath $modelDirectory -Force).Count -ne 3) {
+        throw 'The model directory should contain exactly three files'
     }
-    foreach ($entry in $models) {
-        $path = Join-Path $Bundle ('Contents/Resources/' + $entry.path)
+    foreach ($name in @('network.dat', 'head.dat')) {
+        $entry = $contract.model.files.$name
+        $path = Join-Path $modelDirectory $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or
             (Get-Item -LiteralPath $path).Length -ne $entry.bytes -or
             (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.sha256) {
@@ -42,7 +53,7 @@ function Get-StemgenRTBundleInventory {
     if (@($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) {
         throw 'Install a complete bundle without reparse points'
     }
-    # Check every copied file, including the plugin binary, DLL and manifest.
+    # Check every copied file, including the plug-in binary, model and manifest.
     @($items | Where-Object { -not $_.PSIsContainer } | ForEach-Object {
         $_.FullName.Substring($root.Length + 1) + ':' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
     } | Sort-Object)

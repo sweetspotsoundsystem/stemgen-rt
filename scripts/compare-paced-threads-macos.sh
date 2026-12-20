@@ -48,7 +48,7 @@ cd "$source_root"
 pmset -g batt > "$evidence_dir/power-before.txt"
 pmset -g therm > "$evidence_dir/thermal-before.txt" 2>&1 || true
 
-cmake --preset release > "$evidence_dir/configure.log" 2>&1
+cmake --preset release -DSTEMGENRT_LEGACY_INDEPENDENT=ON > "$evidence_dir/configure.log" 2>&1
 cmake --build build-release --target AudioPluginTest_BundleModel --parallel 2 \
     > "$evidence_dir/build.log" 2>&1
 cp build-release/CMakeCache.txt "$evidence_dir/cmake-cache.txt"
