@@ -81,15 +81,23 @@ inline int pace(Host& app,
                 const Reference& ref,
                 int count,
                 bool fromPipe,
-                int original = 0) {
+                int original = 0,
+                int passes = 1) {
   using namespace std::chrono;
   require(count > 1 && count <= 1000000, "Invalid callback count");
+  require(passes >= 1 && passes <= (fromPipe ? 10 : 1),
+          "Invalid number of playback passes");
   if (fromPipe)
     require(count <= 300000 && original > 0 && original <= count * hop &&
                 (original + hop - 1) / hop + 1 == count,
             "Too many reference frames");
+  // Store one reference cycle. Keep playing continuously between cycles,
+  // including the original zero padding and one drain block.
+  const auto samples = fromPipe ? static_cast<std::size_t>(count) * hop
+                                : static_cast<std::size_t>(length);
+  const auto cycle = count;
+  count *= passes;
   const auto n = static_cast<std::size_t>(count);
-  const auto samples = fromPipe ? n * hop : static_cast<std::size_t>(length);
   std::vector<float> input(samples * 2), target(fromPipe ? samples * 8 : 0);
   if (fromPipe) {
 #if JUCE_WINDOWS
@@ -171,7 +179,8 @@ inline int pace(Host& app,
                 retained += separated * separated;
                 active = active || separated != 0;
               }
-              if (fromPipe && t >= 0 && t < original) {
+              if (fromPipe && t >= 0 &&
+                  src < static_cast<std::size_t>(original)) {
                 const double x =
                     target[((src / hop * 4 + stem) * 2 + c) * hop + src % hop];
                 power[stem] += x * x;
@@ -200,6 +209,21 @@ inline int pace(Host& app,
             << " longest " << longest << " worst_index " << peak
             << " worst_work_ms " << work[peak] << " worst_start_ms "
             << arrival[peak] << std::endl;
+  if (passes > 1) {
+    for (int pass = 0; pass < passes; ++pass) {
+      const int first = pass * cycle;
+      int missed = 0, over = 0;
+      for (int i = first; i < first + cycle; ++i) {
+        const auto limit = ms(timeFor(i + 1) - timeFor(i));
+        if (total[i] > limit)
+          ++missed;
+        if (work[i] > limit)
+          ++over;
+      }
+      std::cout << "pass " << pass + 1 << " slow " << over << " late " << missed
+                << std::endl;
+    }
+  }
   auto statistics = [&](const char* name, std::vector<double>& data) {
     std::sort(data.begin(), data.end());
     std::cout << name << "_ms p50 " << data[n / 2] << " p99 "

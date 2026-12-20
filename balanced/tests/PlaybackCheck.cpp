@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     check::require(argc >= 4,
                    "PlaybackCheck bundle.vst3 fixture.bin "
-                   "check|unavailable|pace N|stream N FRAMES");
+                   "check|unavailable|pace N|stream N FRAMES [PASSES]");
     check::Reference ref(juce::File::getCurrentWorkingDirectory().getChildFile(
         juce::String::fromUTF8(argv[2])));
     check::Host app(juce::File::getCurrentWorkingDirectory().getChildFile(
@@ -105,9 +105,9 @@ int main(int argc, char** argv) {
     const std::string mode(argv[3]);
     if (mode == "pace" && argc == 5)
       return check::pace(app, ref, std::stoi(argv[4]), false);
-    if (mode == "stream" && argc == 6)
-      return check::pace(app, ref, std::stoi(argv[4]), true,
-                         std::stoi(argv[5]));
+    if (mode == "stream" && (argc == 6 || argc == 7))
+      return check::pace(app, ref, std::stoi(argv[4]), true, std::stoi(argv[5]),
+                         argc == 7 ? std::stoi(argv[6]) : 1);
     if (mode == "check")
       check::correctness(app, ref);
     else if (mode == "unavailable")

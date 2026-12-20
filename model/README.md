@@ -65,6 +65,16 @@ callbacks. The fixture is `balanced/tests/fixtures/balanced-pytorch.bin`
 from the repository root. Timing results describe their test host only.
 Audio interface and installed DAW performance require separate checks.
 
+For an in-memory test with known stems, use `stream N FRAMES [PASSES]` in
+place of `pace 62401`. FRAMES is the number of stereo frames. N is that
+length rounded up to whole 128-frame blocks, plus one zero block. Provide
+little-endian float32 samples on standard input, first the mix shaped
+`[N, 2, 128]`, then the references shaped `[N, 4, 2, 128]` in Drums, Bass,
+Vocals, Other order. Zero-pad both arrays. The host reads once before
+timing and can play up to ten cycles without resetting the plug-in. It
+reports deadlines for each cycle. The pooled waveform score excludes
+padding. Repeated cycles test sustained playback on the same material.
+
 ## Historical independent model
 
 The remaining notes describe the earlier releases and their legacy build.
